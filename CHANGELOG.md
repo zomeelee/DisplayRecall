@@ -10,6 +10,7 @@ All notable changes to DisplayRecall are documented here.
 - Limited restore-time Accessibility scans to applications present in the saved snapshot.
 - Queued manual and Skill restore requests while an automatic restore is still finishing.
 - Adapted saved layouts across display orientation changes, mapping landscape left/right regions to portrait top/bottom regions and back again.
+- Ended automatic restore after the initial passes. DisplayRecall now saves later window moves and resizes.
 
 ## [0.1.7] - 2026-09-23
 

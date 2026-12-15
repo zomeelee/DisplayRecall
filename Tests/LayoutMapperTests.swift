@@ -2,6 +2,50 @@ import XCTest
 @testable import DisplayRecall
 
 final class LayoutMapperTests: XCTestCase {
+    func testAutomaticSavePreservesUnavailableWindowWhenDisplayRotates() {
+        let oldSlot = DisplaySlot(role: .external, index: 0, exactUUID: "old")
+        let newSlot = DisplaySlot(role: .external, index: 0, exactUUID: "new")
+        let landscape = CGRect(x: 0, y: 0, width: 2000, height: 1000)
+        let portrait = CGRect(x: 0, y: 0, width: 1000, height: 2000)
+        let window = SavedWindow(
+            id: UUID(),
+            appName: "Example",
+            matchKey: WindowMatchKey(
+                bundleIdentifier: "example.test",
+                identifier: nil,
+                titleHash: nil,
+                documentHash: nil,
+                role: "AXWindow",
+                subrole: nil,
+                ordinal: 0
+            ),
+            displaySlot: oldSlot,
+            normalizedFrame: NormalizedFrame(x: 0.5, y: 0, width: 0.5, height: 1),
+            sourceFrame: RectRecord(CGRect(x: 1000, y: 0, width: 1000, height: 1000))
+        )
+        var moved = window
+        moved.id = UUID()
+        moved.displaySlot = newSlot
+        moved.matchKey.bundleIdentifier = "example.moved"
+        let old = LayoutSnapshot(
+            schemaVersion: 1, savedAt: .distantPast, topologySignature: "old",
+            displays: [SavedDisplay(slot: oldSlot, name: "Landscape", visibleFrame: RectRecord(landscape), rotation: 0)],
+            windows: [window]
+        )
+        let changes = LayoutSnapshot(
+            schemaVersion: 1, savedAt: Date(), topologySignature: "new",
+            displays: [SavedDisplay(slot: newSlot, name: "Portrait", visibleFrame: RectRecord(portrait), rotation: 90)],
+            windows: [moved]
+        )
+
+        let merged = old.updatingWindows(from: changes)
+
+        XCTAssertEqual(merged.windows.map(\.id), [window.id, moved.id])
+        XCTAssertEqual(merged.windows.first?.displaySlot, newSlot)
+        XCTAssertEqual(merged.windows.first?.normalizedFrame, NormalizedFrame(x: 0, y: 0.5, width: 1, height: 0.5))
+        XCTAssertEqual(merged.windows.last, moved)
+    }
+
     func testMapsLayoutProportionallyToDifferentDisplaySize() {
         let sourceDisplay = CGRect(x: 0, y: 0, width: 1000, height: 800)
         let sourceWindow = CGRect(x: 500, y: 0, width: 500, height: 800)

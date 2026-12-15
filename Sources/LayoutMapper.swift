@@ -33,7 +33,7 @@ enum LayoutMapper {
         return clamp(requested, to: visibleFrame)
     }
 
-    private static func orientationAdjusted(
+    static func orientationAdjusted(
         _ normalized: NormalizedFrame,
         from sourceVisibleFrame: CGRect?,
         to targetVisibleFrame: CGRect

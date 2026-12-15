@@ -28,8 +28,6 @@ struct DisplayRecallApp: App {
             return "square.and.arrow.down"
         case .restoring:
             return "rectangle.2.swap"
-        case .cooldown:
-            return "checkmark.rectangle.stack"
         case .idle:
             return model.hasExternalDisplay ? "rectangle.on.rectangle.angled" : "rectangle"
         }

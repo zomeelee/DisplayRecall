@@ -8,6 +8,7 @@ enum DisplayRecallError: LocalizedError {
     case noWindows
     case noSnapshot
     case incompatibleSnapshot
+    case displayConfigurationChanged
 
     var errorDescription: String? {
         switch self {
@@ -21,6 +22,8 @@ enum DisplayRecallError: LocalizedError {
             return "还没有保存过布局"
         case .incompatibleSnapshot:
             return "保存的布局版本不受支持"
+        case .displayConfigurationChanged:
+            return "显示器配置已变化"
         }
     }
 }
@@ -30,6 +33,7 @@ struct RestoreReport: Equatable {
     var matchedWindowCount: Int
     var restoredWindowCount: Int
     var failedWindowCount: Int
+    var restoredWindowIDs: Set<UUID> = []
 
     var needsAutomaticRetry: Bool {
         restoredWindowCount < savedWindowCount || failedWindowCount > 0
@@ -135,6 +139,7 @@ enum AppConstrainedFramePolicy {
 @MainActor
 final class RestoreEngine {
     private struct PendingVerification {
+        var savedID: UUID
         var element: AXUIElement
         var target: CGRect
         var targetDisplayFrame: CGRect
@@ -158,22 +163,32 @@ final class RestoreEngine {
         self.bundleIdentifier = bundleIdentifier
     }
 
-    func captureSnapshot() throws -> LayoutSnapshot {
+    func captureSnapshot(
+        in expectedTopology: DisplayTopology? = nil,
+        windowIDs: Set<UInt32>? = nil
+    ) throws -> LayoutSnapshot {
         guard accessibility.isTrusted else {
             throw DisplayRecallError.accessibilityPermissionRequired
         }
 
         let topology = displays.capture()
+        if let expectedTopology, topology.signature != expectedTopology.signature {
+            throw DisplayRecallError.displayConfigurationChanged
+        }
         guard topology.hasExternalDisplay else {
             throw DisplayRecallError.externalDisplayRequired
         }
 
         let liveWindows = accessibility.enumerateWindows(
-            excludingBundleIdentifier: bundleIdentifier
+            excludingBundleIdentifier: bundleIdentifier,
+            includingWindowIDs: windowIDs
         )
         var savedWindows: [SavedWindow] = []
 
         for window in liveWindows {
+            if let windowIDs {
+                guard let id = window.matchKey.runtimeWindowID, windowIDs.contains(id) else { continue }
+            }
             guard let display = topology.display(containing: window.frame) else {
                 continue
             }
@@ -192,6 +207,7 @@ final class RestoreEngine {
         guard !savedWindows.isEmpty else {
             throw DisplayRecallError.noWindows
         }
+        try checkTopology(topology)
 
         let savedDisplays = topology.displays.map {
             SavedDisplay(
@@ -211,7 +227,11 @@ final class RestoreEngine {
         )
     }
 
-    func restore(_ snapshot: LayoutSnapshot) async throws -> RestoreReport {
+    func restore(
+        _ snapshot: LayoutSnapshot,
+        in topology: DisplayTopology,
+        alreadyRestored: Set<UUID>
+    ) async throws -> RestoreReport {
         guard accessibility.isTrusted else {
             throw DisplayRecallError.accessibilityPermissionRequired
         }
@@ -219,7 +239,7 @@ final class RestoreEngine {
             throw DisplayRecallError.incompatibleSnapshot
         }
 
-        let topology = displays.capture()
+        try checkTopology(topology)
         guard topology.hasExternalDisplay else {
             throw DisplayRecallError.externalDisplayRequired
         }
@@ -235,6 +255,7 @@ final class RestoreEngine {
             saved: snapshot.windows,
             liveKeys: liveWindows.map(\.matchKey)
         )
+        try checkTopology(topology)
         let matchedSavedIndices = Set(pairs.map(\.savedIndex))
         if matchedSavedIndices.count < snapshot.windows.count {
             let unmatched = snapshot.windows.indices
@@ -255,6 +276,7 @@ final class RestoreEngine {
 
         for pair in pairs {
             let savedWindow = snapshot.windows[pair.savedIndex]
+            guard !alreadyRestored.contains(savedWindow.id) else { continue }
             let liveWindow = liveWindows[pair.liveIndex]
             guard let targetDisplay = topology.targetDisplay(for: savedWindow.displaySlot) else {
                 failed += 1
@@ -282,6 +304,7 @@ final class RestoreEngine {
             if accessibility.setFrame(targetFrame, for: liveWindow.element) {
                 pending.append(
                     PendingVerification(
+                        savedID: savedWindow.id,
                         element: liveWindow.element,
                         target: targetFrame,
                         targetDisplayFrame: targetDisplay.axVisibleFrame,
@@ -298,13 +321,13 @@ final class RestoreEngine {
             }
         }
 
-        try? await Task.sleep(nanoseconds: 250_000_000)
+        try await waitForFrameUpdate(250_000_000, in: topology)
 
-        var restored = 0
+        var restored = alreadyRestored
         for item in pending {
             if let actual = accessibility.frame(of: item.element),
                isAcceptableRestoredFrame(actual, item: item) {
-                restored += 1
+                restored.insert(item.savedID)
                 continue
             }
 
@@ -313,19 +336,19 @@ final class RestoreEngine {
             // wait for screen reassociation, then resize and pin the origin again.
             let movedToTargetDisplay = accessibility.setPosition(item.target.origin, for: item.element)
             if movedToTargetDisplay {
-                try? await Task.sleep(nanoseconds: 350_000_000)
+                try await waitForFrameUpdate(350_000_000, in: topology)
             }
             let resizedOnTargetDisplay = accessibility.setSize(item.target.size, for: item.element)
             let finalPositionSucceeded = accessibility.setPosition(item.target.origin, for: item.element)
             let retrySucceeded = movedToTargetDisplay && resizedOnTargetDisplay && finalPositionSucceeded
             if retrySucceeded {
-                try? await Task.sleep(nanoseconds: 180_000_000)
+                try await waitForFrameUpdate(180_000_000, in: topology)
             }
 
             if retrySucceeded,
                let actual = accessibility.frame(of: item.element),
                isAcceptableRestoredFrame(actual, item: item, tolerance: 32) {
-                restored += 1
+                restored.insert(item.savedID)
                 continue
             }
 
@@ -340,20 +363,20 @@ final class RestoreEngine {
                 logger.notice(
                     "Refreshing target-display size constraint for \(item.bundleIdentifier, privacy: .public) ordinal=\(item.ordinal)"
                 )
-                try? await Task.sleep(
-                    nanoseconds: PostZoomFrameRecoveryPolicy.initialSettleNanoseconds
+                try await waitForFrameUpdate(
+                    PostZoomFrameRecoveryPolicy.initialSettleNanoseconds, in: topology
                 )
                 let resizedAfterZoom = accessibility.setSize(item.target.size, for: item.element)
                 let positionedAfterZoom = accessibility.setPosition(item.target.origin, for: item.element)
                 if resizedAfterZoom, positionedAfterZoom {
-                    try? await Task.sleep(nanoseconds: 180_000_000)
+                    try await waitForFrameUpdate(180_000_000, in: topology)
                 }
 
                 if resizedAfterZoom,
                    positionedAfterZoom,
                    let refreshedFrame = accessibility.frame(of: item.element),
                    isAcceptableRestoredFrame(refreshedFrame, item: item, tolerance: 32) {
-                    restored += 1
+                    restored.insert(item.savedID)
                     continue
                 }
 
@@ -369,8 +392,8 @@ final class RestoreEngine {
                     logger.notice(
                         "Zoom left a stale frame for \(item.bundleIdentifier, privacy: .public) ordinal=\(item.ordinal); scheduling deferred frame reapply"
                     )
-                    try? await Task.sleep(
-                        nanoseconds: PostZoomFrameRecoveryPolicy.deferredReapplyNanoseconds
+                    try await waitForFrameUpdate(
+                        PostZoomFrameRecoveryPolicy.deferredReapplyNanoseconds, in: topology
                     )
                     let resizedAfterSettle = accessibility.setSize(
                         item.target.size,
@@ -381,8 +404,8 @@ final class RestoreEngine {
                         for: item.element
                     )
                     if resizedAfterSettle, positionedAfterSettle {
-                        try? await Task.sleep(
-                            nanoseconds: PostZoomFrameRecoveryPolicy.verificationNanoseconds
+                        try await waitForFrameUpdate(
+                            PostZoomFrameRecoveryPolicy.verificationNanoseconds, in: topology
                         )
                     }
 
@@ -390,7 +413,7 @@ final class RestoreEngine {
                        positionedAfterSettle,
                        let settledFrame = accessibility.frame(of: item.element),
                        isAcceptableRestoredFrame(settledFrame, item: item, tolerance: 32) {
-                        restored += 1
+                        restored.insert(item.savedID)
                         continue
                     }
                 }
@@ -403,7 +426,7 @@ final class RestoreEngine {
                    displayFrame: item.targetDisplayFrame
                ),
                accessibility.setPosition(accommodated.origin, for: item.element) {
-                try? await Task.sleep(nanoseconds: 180_000_000)
+                try await waitForFrameUpdate(180_000_000, in: topology)
                 if let finalFrame = accessibility.frame(of: item.element),
                    approximatelyEqual(finalFrame, accommodated, tolerance: 8),
                    AppConstrainedFramePolicy.isContained(
@@ -413,7 +436,7 @@ final class RestoreEngine {
                     logger.notice(
                         "Accommodated app-constrained frame for \(item.bundleIdentifier, privacy: .public) ordinal=\(item.ordinal); requested=\(String(describing: item.target), privacy: .public); final=\(String(describing: finalFrame), privacy: .public)"
                     )
-                    restored += 1
+                    restored.insert(item.savedID)
                     continue
                 }
             }
@@ -428,10 +451,22 @@ final class RestoreEngine {
 
         return RestoreReport(
             savedWindowCount: snapshot.windows.count,
-            matchedWindowCount: pairs.count,
-            restoredWindowCount: restored,
-            failedWindowCount: failed
+            matchedWindowCount: alreadyRestored.union(pairs.map { snapshot.windows[$0.savedIndex].id }).count,
+            restoredWindowCount: restored.count,
+            failedWindowCount: failed,
+            restoredWindowIDs: restored
         )
+    }
+
+    private func checkTopology(_ topology: DisplayTopology) throws {
+        guard displays.capture().signature == topology.signature else {
+            throw DisplayRecallError.displayConfigurationChanged
+        }
+    }
+
+    private func waitForFrameUpdate(_ nanoseconds: UInt64, in topology: DisplayTopology) async throws {
+        try await Task.sleep(nanoseconds: nanoseconds)
+        try checkTopology(topology)
     }
 
     private func isAcceptableRestoredFrame(

@@ -126,7 +126,6 @@ struct SettingsView: View {
             Section("自动恢复") {
                 Toggle("接入外接显示器后自动恢复", isOn: $model.autoRestore)
                 Toggle("DisplayRecall 启动时恢复", isOn: $model.restoreOnLaunch)
-                Toggle("Mac 从睡眠中唤醒后恢复", isOn: $model.restoreOnWake)
                 Toggle(
                     "登录时启动 DisplayRecall",
                     isOn: Binding(

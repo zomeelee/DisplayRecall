@@ -7,7 +7,7 @@ DisplayRecall is a local-first macOS menu bar utility that remembers ordinary wi
 ## Highlights
 
 - Restores the current desktop's ordinary, non-minimized, non-full-screen windows.
-- Reacts to display connection, resolution, and wake changes, with delayed retries for apps that expose their windows late.
+- Restores once when the display setup changes, then saves window moves and resizes as you work.
 - Preserves the order of multiple similar windows when public Core Graphics window IDs remain available.
 - Compensates for menu bars, left/right/bottom Docks, and application-enforced minimum window sizes.
 - Stores window titles and document URLs only as SHA-256 digests, never as plaintext.
@@ -55,6 +55,8 @@ macOS associates Accessibility authorization with the app's signing identity. A 
 2. Open the DisplayRecall menu bar item.
 3. Choose **Save Current Dual-Display Layout**.
 4. Connect another external display. DisplayRecall restores the saved layout proportionally.
+
+After restoration, move or resize windows as usual. DisplayRecall saves the changes once the windows settle. Waking the Mac with the same display setup keeps your current arrangement. You can opt in to restoration when the app launches in Settings.
 
 ## Local command interface
 

@@ -72,6 +72,42 @@ struct LayoutSnapshot: Codable, Equatable, Sendable {
     var windows: [SavedWindow]
 
     static let currentSchemaVersion = 1
+
+    func updatingWindows(from changes: LayoutSnapshot) -> LayoutSnapshot {
+        var result = changes
+        let matches = WindowMatcher.match(saved: windows, liveKeys: changes.windows.map(\.matchKey))
+        let replacements = Dictionary(uniqueKeysWithValues: matches.map { ($0.savedIndex, $0.liveIndex) })
+        let matchedLiveIndices = Set(matches.map(\.liveIndex))
+        result.windows = []
+
+        for (index, original) in windows.enumerated() {
+            var window = original
+            if let liveIndex = replacements[index] {
+                window = changes.windows[liveIndex]
+                window.id = original.id
+                result.windows.append(window)
+                continue
+            }
+            let source = displays.first { $0.slot == window.displaySlot }
+            let target = changes.displays.first { $0.slot == window.displaySlot }
+                ?? changes.displays.first { $0.slot.role == window.displaySlot.role && $0.slot.index == window.displaySlot.index }
+            if let target {
+                window.normalizedFrame = LayoutMapper.orientationAdjusted(
+                    window.normalizedFrame,
+                    from: source?.visibleFrame.cgRect,
+                    to: target.visibleFrame.cgRect
+                )
+                window.displaySlot = target.slot
+            } else if let source, !result.displays.contains(where: { $0.slot == source.slot }) {
+                result.displays.append(source)
+            }
+            result.windows.append(window)
+        }
+        result.windows.append(contentsOf: changes.windows.enumerated().compactMap { index, window in
+            matchedLiveIndices.contains(index) ? nil : window
+        })
+        return result
+    }
 }
 
 struct SnapshotSummary: Equatable, Sendable {

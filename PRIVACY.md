@@ -6,6 +6,8 @@ DisplayRecall is designed to work locally. It does not include analytics, teleme
 
 DisplayRecall needs macOS Accessibility permission to enumerate ordinary application windows and change their position and size. It does not use Accessibility permission to read keystrokes or automate application content.
 
+With an external display connected, DisplayRecall checks on-screen window frames and the current mouse-button state to wait until a move or resize has finished. It saves the resulting geometry without recording mouse events.
+
 ## Data stored on disk
 
 The current layout and one backup are stored under:

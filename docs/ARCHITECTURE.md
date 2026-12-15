@@ -9,7 +9,8 @@ DisplayRecall is a small SwiftUI menu bar application built on public macOS fram
 3. `RestoreEngine` captures a normalized snapshot or maps saved frames to the current display topology.
 4. `WindowMatcher` matches saved and live windows using bundle identity, runtime identity, hashed metadata, and an ordinal fallback.
 5. `LayoutStore` atomically writes the current snapshot and one backup under Application Support.
-6. `DisplayMonitor` and `AppModel` debounce topology changes and perform delayed retries for apps that expose windows late.
+6. `DisplayMonitor` and `AppModel` wait for the display setup to stabilize before starting a restore. Extra passes during that restore skip windows already placed successfully.
+7. Once idle, `AppModel` checks on-screen window frames and saves settled moves and resizes. It updates the affected windows in the saved layout and keeps entries for unavailable windows. A display change clears pending edits.
 
 ## Local command flow
 

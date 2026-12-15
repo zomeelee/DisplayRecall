@@ -34,7 +34,8 @@ final class AccessibilityClient {
 
     func enumerateWindows(
         excludingBundleIdentifier excludedBundleID: String?,
-        includingBundleIdentifiers includedBundleIDs: Set<String>? = nil
+        includingBundleIdentifiers includedBundleIDs: Set<String>? = nil,
+        includingWindowIDs: Set<UInt32>? = nil
     ) -> [LiveWindow] {
         guard isTrusted else {
             return []
@@ -42,6 +43,11 @@ final class AccessibilityClient {
 
         var result: [LiveWindow] = []
         let runtimeWindowsByPID = captureRuntimeWindowIdentities()
+        let changedPIDs = includingWindowIDs.map { ids in
+            Set(runtimeWindowsByPID.compactMap { pid, windows in
+                windows.contains { ids.contains($0.id) } ? pid : nil
+            })
+        }
         var claimedRuntimeWindowIDs = Set<CGWindowID>()
         let applications = NSWorkspace.shared.runningApplications
             .filter { application in
@@ -52,7 +58,8 @@ final class AccessibilityClient {
                       bundleIdentifier != excludedBundleID else {
                     return false
                 }
-                return includedBundleIDs?.contains(bundleIdentifier) ?? true
+                return (includedBundleIDs?.contains(bundleIdentifier) ?? true)
+                    && (changedPIDs?.contains(application.processIdentifier) ?? true)
             }
             .sorted { ($0.localizedName ?? "") < ($1.localizedName ?? "") }
 
@@ -113,8 +120,18 @@ final class AccessibilityClient {
         return result
     }
 
-    private func captureRuntimeWindowIdentities() -> [pid_t: [RuntimeWindowIdentity]] {
-        let options: CGWindowListOption = [.optionAll, .excludeDesktopElements]
+    func onScreenWindowFrames() -> [UInt32: CGRect] {
+        let windows = captureRuntimeWindowIdentities(options: [.optionOnScreenOnly, .excludeDesktopElements])
+        var frames: [UInt32: CGRect] = [:]
+        for window in windows.values.flatMap({ $0 }) {
+            frames[window.id] = window.frame
+        }
+        return frames
+    }
+
+    private func captureRuntimeWindowIdentities(
+        options: CGWindowListOption = [.optionAll, .excludeDesktopElements]
+    ) -> [pid_t: [RuntimeWindowIdentity]] {
         guard let rawWindows = CGWindowListCopyWindowInfo(options, kCGNullWindowID)
             as? [[String: Any]] else {
             return [:]

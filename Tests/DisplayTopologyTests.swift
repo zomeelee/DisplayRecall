@@ -121,60 +121,28 @@ final class DisplayTopologyTests: XCTestCase {
         XCTAssertEqual(result, visibleFrame)
     }
 
-    func testAutomaticRestoreRetryPolicyCoversLateWindowAvailability() {
-        let delays = AutomaticRestoreRetryPolicy.delaysInSeconds
+    func testWindowAdjustmentIsSavedAfterMouseReleaseAndStableSamples() {
+        var tracker = WindowLayoutChanges()
+        let original = CGRect(x: 0, y: 0, width: 600, height: 450)
+        let moved = original.offsetBy(dx: 70, dy: 20)
+        tracker.reset(to: [1: original, 2: original])
 
-        XCTAssertLessThanOrEqual(delays.first ?? .max, 5)
-        XCTAssertGreaterThanOrEqual(delays.reduce(0, +), 120)
-        XCTAssertTrue(zip(delays, delays.dropFirst()).allSatisfy { pair in
-            pair.0 < pair.1
-        })
+        XCTAssertTrue(tracker.sample([1: moved, 2: original], isDragging: true).isEmpty)
+        XCTAssertTrue(tracker.sample([1: moved, 2: original], isDragging: true).isEmpty)
+        XCTAssertTrue(tracker.sample([1: moved, 2: original], isDragging: false).isEmpty)
+        XCTAssertEqual(tracker.sample([1: moved, 2: original], isDragging: false), [1])
+        XCTAssertTrue(tracker.sample([1: moved, 2: original], isDragging: false).isEmpty)
     }
 
-    func testAutomaticRestoreRetriesPartialResult() {
-        let report = RestoreReport(
-            savedWindowCount: 27,
-            matchedWindowCount: 19,
-            restoredWindowCount: 19,
-            failedWindowCount: 0
-        )
+    func testDisplayChangeClearsPendingWindowAdjustments() {
+        var tracker = WindowLayoutChanges()
+        let frame = CGRect(x: 0, y: 0, width: 600, height: 450)
+        tracker.reset(to: [1: frame])
+        XCTAssertTrue(tracker.sample([1: frame.offsetBy(dx: 70, dy: 20)], isDragging: false).isEmpty)
 
-        XCTAssertTrue(AutomaticRestoreRetryPolicy.shouldRetry(report))
-        XCTAssertFalse(
-            AutomaticRestoreRetryPolicy.shouldAcceptStablePartialResult(
-                report,
-                attemptCount: 1,
-                consecutiveAttemptsWithoutProgress: 1
-            )
-        )
-    }
-
-    func testAutomaticRestoreStopsAfterPartialResultStabilizes() {
-        let report = RestoreReport(
-            savedWindowCount: 27,
-            matchedWindowCount: 21,
-            restoredWindowCount: 21,
-            failedWindowCount: 0
-        )
-
-        XCTAssertTrue(
-            AutomaticRestoreRetryPolicy.shouldAcceptStablePartialResult(
-                report,
-                attemptCount: 3,
-                consecutiveAttemptsWithoutProgress: 2
-            )
-        )
-    }
-
-    func testAutomaticRestoreDoesNotRetryCompleteResult() {
-        let report = RestoreReport(
-            savedWindowCount: 22,
-            matchedWindowCount: 22,
-            restoredWindowCount: 22,
-            failedWindowCount: 0
-        )
-
-        XCTAssertFalse(AutomaticRestoreRetryPolicy.shouldRetry(report))
+        tracker.reset(to: [1: frame])
+        XCTAssertTrue(tracker.sample([1: frame], isDragging: false).isEmpty)
+        XCTAssertTrue(tracker.sample([1: frame], isDragging: false).isEmpty)
     }
 
     func testReplacementDisplayImmediatePassContinuesForPartialResult() {
@@ -227,7 +195,6 @@ final class DisplayTopologyTests: XCTestCase {
 
     func testManualRestoreStartsOnlyWhenRestoreEngineIsAvailable() {
         XCTAssertTrue(AppModel.Phase.idle.allowsManualRestore)
-        XCTAssertTrue(AppModel.Phase.cooldown.allowsManualRestore)
         XCTAssertFalse(AppModel.Phase.settling.allowsManualRestore)
         XCTAssertFalse(AppModel.Phase.saving.allowsManualRestore)
         XCTAssertFalse(AppModel.Phase.restoring.allowsManualRestore)
