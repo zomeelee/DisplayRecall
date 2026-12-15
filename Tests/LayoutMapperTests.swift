@@ -76,40 +76,40 @@ final class LayoutMapperTests: XCTestCase {
     func testMapsLandscapeLeftHalfToPortraitTopHalf() {
         let result = LayoutMapper.map(
             NormalizedFrame(x: 0, y: 0, width: 0.5, height: 1),
-            from: CGRect(x: 1440, y: -97, width: 1876, height: 1050),
-            to: CGRect(x: 1440, y: -419, width: 1358, height: 2560)
+            from: CGRect(x: 100, y: -40, width: 2000, height: 1000),
+            to: CGRect(x: 200, y: -80, width: 1000, height: 2400)
         )
 
-        XCTAssertEqual(result.minX, 1440, accuracy: 0.001)
-        XCTAssertEqual(result.minY, -419, accuracy: 0.001)
-        XCTAssertEqual(result.width, 1358, accuracy: 0.001)
-        XCTAssertEqual(result.height, 1280, accuracy: 0.001)
+        XCTAssertEqual(result.minX, 200, accuracy: 0.001)
+        XCTAssertEqual(result.minY, -80, accuracy: 0.001)
+        XCTAssertEqual(result.width, 1000, accuracy: 0.001)
+        XCTAssertEqual(result.height, 1200, accuracy: 0.001)
     }
 
     func testMapsLandscapeRightHalfToPortraitBottomHalf() {
         let result = LayoutMapper.map(
             NormalizedFrame(x: 0.5, y: 0, width: 0.5, height: 1),
-            from: CGRect(x: 1440, y: -97, width: 1876, height: 1050),
-            to: CGRect(x: 1440, y: -419, width: 1358, height: 2560)
+            from: CGRect(x: 100, y: -40, width: 2000, height: 1000),
+            to: CGRect(x: 200, y: -80, width: 1000, height: 2400)
         )
 
-        XCTAssertEqual(result.minX, 1440, accuracy: 0.001)
-        XCTAssertEqual(result.minY, 861, accuracy: 0.001)
-        XCTAssertEqual(result.width, 1358, accuracy: 0.001)
-        XCTAssertEqual(result.height, 1280, accuracy: 0.001)
+        XCTAssertEqual(result.minX, 200, accuracy: 0.001)
+        XCTAssertEqual(result.minY, 1120, accuracy: 0.001)
+        XCTAssertEqual(result.width, 1000, accuracy: 0.001)
+        XCTAssertEqual(result.height, 1200, accuracy: 0.001)
     }
 
     func testMapsPortraitTopHalfBackToLandscapeLeftHalf() {
         let result = LayoutMapper.map(
             NormalizedFrame(x: 0, y: 0, width: 1, height: 0.5),
-            from: CGRect(x: 1440, y: -419, width: 1358, height: 2560),
-            to: CGRect(x: 1440, y: -97, width: 1876, height: 1050)
+            from: CGRect(x: 200, y: -80, width: 1000, height: 2400),
+            to: CGRect(x: 100, y: -40, width: 2000, height: 1000)
         )
 
-        XCTAssertEqual(result.minX, 1440, accuracy: 0.001)
-        XCTAssertEqual(result.minY, -97, accuracy: 0.001)
-        XCTAssertEqual(result.width, 938, accuracy: 0.001)
-        XCTAssertEqual(result.height, 1050, accuracy: 0.001)
+        XCTAssertEqual(result.minX, 100, accuracy: 0.001)
+        XCTAssertEqual(result.minY, -40, accuracy: 0.001)
+        XCTAssertEqual(result.width, 1000, accuracy: 0.001)
+        XCTAssertEqual(result.height, 1000, accuracy: 0.001)
     }
 
     func testKeepsNormalizedAxesWhenOrientationDoesNotChange() {

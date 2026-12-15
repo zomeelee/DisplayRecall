@@ -22,6 +22,9 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Check public content
+        run: python3 scripts/check-public-content.py
+
       - name: Show toolchain
         run: xcodebuild -version
 

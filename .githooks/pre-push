@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+
+case "$2" in
+  https://github.com/*|http://github.com/*|git@github.com:*|ssh://git@github.com/*) ;;
+  *) exit 0 ;;
+esac
+
+zero=0000000000000000000000000000000000000000
+while read -r local_ref local_oid remote_ref remote_oid; do
+  [ "$local_oid" != "$zero" ] || continue
+  if [ "$remote_oid" != "$zero" ]; then
+    commits=$(git rev-list "$local_oid" "^$remote_oid")
+  elif [ "$remote_ref" = refs/heads/main ]; then
+    commits=$(git rev-list "$local_oid")
+  elif git show-ref --verify --quiet "refs/remotes/$1/main"; then
+    commits=$(git rev-list "$local_oid" "^refs/remotes/$1/main")
+  else
+    commits=$(git rev-list "$local_oid")
+  fi
+
+  for commit in $commits; do
+    if ! git show -s --format='%ae%n%ce' "$commit" |
+      awk '! /@users[.]noreply[.]github[.]com$/ { bad = 1 } END { exit bad }'; then
+      echo "Public push blocked: $commit has a non-noreply author or committer email." >&2
+      exit 1
+    fi
+    python3 scripts/check-public-content.py "$commit"
+  done
+done

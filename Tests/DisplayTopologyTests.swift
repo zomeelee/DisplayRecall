@@ -100,22 +100,22 @@ final class DisplayTopologyTests: XCTestCase {
     func testAddsMenuBarSafeInsetWhenExternalVisibleFrameReportsFullFrame() {
         let result = DisplayFramePolicy.safeVisibleFrame(
             role: .external,
-            frame: CGRect(x: 1440, y: -127, width: 1920, height: 1080),
-            visibleFrame: CGRect(x: 1440, y: -127, width: 1876, height: 1080),
-            minimumTopInset: 30
+            frame: CGRect(x: 1200, y: -60, width: 2000, height: 1100),
+            visibleFrame: CGRect(x: 1200, y: -60, width: 1960, height: 1100),
+            minimumTopInset: 20
         )
 
-        XCTAssertEqual(result.minY, -97, accuracy: 0.001)
-        XCTAssertEqual(result.height, 1050, accuracy: 0.001)
+        XCTAssertEqual(result.minY, -40, accuracy: 0.001)
+        XCTAssertEqual(result.height, 1080, accuracy: 0.001)
     }
 
     func testKeepsExistingExternalTopInset() {
-        let visibleFrame = CGRect(x: 1440, y: -97, width: 1876, height: 1050)
+        let visibleFrame = CGRect(x: 1200, y: -40, width: 1960, height: 1080)
         let result = DisplayFramePolicy.safeVisibleFrame(
             role: .external,
-            frame: CGRect(x: 1440, y: -127, width: 1920, height: 1080),
+            frame: CGRect(x: 1200, y: -60, width: 2000, height: 1100),
             visibleFrame: visibleFrame,
-            minimumTopInset: 30
+            minimumTopInset: 20
         )
 
         XCTAssertEqual(result, visibleFrame)
@@ -147,9 +147,9 @@ final class DisplayTopologyTests: XCTestCase {
 
     func testReplacementDisplayImmediatePassContinuesForPartialResult() {
         let report = RestoreReport(
-            savedWindowCount: 27,
-            matchedWindowCount: 12,
-            restoredWindowCount: 12,
+            savedWindowCount: 5,
+            matchedWindowCount: 2,
+            restoredWindowCount: 2,
             failedWindowCount: 0
         )
 
@@ -163,9 +163,9 @@ final class DisplayTopologyTests: XCTestCase {
 
     func testReplacementDisplayImmediatePassStopsForCompleteResult() {
         let report = RestoreReport(
-            savedWindowCount: 27,
-            matchedWindowCount: 27,
-            restoredWindowCount: 27,
+            savedWindowCount: 5,
+            matchedWindowCount: 5,
+            restoredWindowCount: 5,
             failedWindowCount: 0
         )
 
@@ -179,9 +179,9 @@ final class DisplayTopologyTests: XCTestCase {
 
     func testSameDisplayManualRestoreKeepsSinglePassBehavior() {
         let report = RestoreReport(
-            savedWindowCount: 27,
-            matchedWindowCount: 12,
-            restoredWindowCount: 12,
+            savedWindowCount: 5,
+            matchedWindowCount: 2,
+            restoredWindowCount: 2,
             failedWindowCount: 0
         )
 
@@ -203,9 +203,9 @@ final class DisplayTopologyTests: XCTestCase {
     func testRefreshesConstraintWhenFullHeightTargetRemainsTooShort() {
         XCTAssertTrue(
             SizeConstraintRefreshPolicy.shouldRefresh(
-                actual: CGRect(x: 1440, y: -209, width: 937, height: 870),
-                target: CGRect(x: 1440, y: -389, width: 937.5, height: 1050),
-                displayFrame: CGRect(x: 1440, y: -389, width: 1875, height: 1050)
+                actual: CGRect(x: 1200, y: -40, width: 979, height: 850),
+                target: CGRect(x: 1200, y: -80, width: 979.5, height: 1000),
+                displayFrame: CGRect(x: 1200, y: -80, width: 1959, height: 1000)
             )
         )
     }
@@ -213,9 +213,9 @@ final class DisplayTopologyTests: XCTestCase {
     func testDoesNotZoomRefreshOrdinaryWindowHeight() {
         XCTAssertFalse(
             SizeConstraintRefreshPolicy.shouldRefresh(
-                actual: CGRect(x: 1440, y: -120, width: 900, height: 650),
-                target: CGRect(x: 1440, y: -150, width: 900, height: 700),
-                displayFrame: CGRect(x: 1440, y: -389, width: 1875, height: 1050)
+                actual: CGRect(x: 1200, y: -20, width: 900, height: 650),
+                target: CGRect(x: 1200, y: -50, width: 900, height: 700),
+                displayFrame: CGRect(x: 1200, y: -80, width: 1960, height: 1000)
             )
         )
     }
@@ -223,9 +223,9 @@ final class DisplayTopologyTests: XCTestCase {
     func testRefreshesConstraintForOrientationAdaptedHalfHeightWindow() {
         XCTAssertTrue(
             SizeConstraintRefreshPolicy.shouldRefresh(
-                actual: CGRect(x: 1440, y: 1271, width: 1401, height: 870),
-                target: CGRect(x: 1440, y: 876, width: 1358, height: 1265),
-                displayFrame: CGRect(x: 1440, y: -389, width: 1358, height: 2530),
+                actual: CGRect(x: 1200, y: 1300, width: 1100, height: 800),
+                target: CGRect(x: 1200, y: 1100, width: 1060, height: 1200),
+                displayFrame: CGRect(x: 1200, y: -100, width: 1060, height: 2400),
                 orientationChanged: true
             )
         )
@@ -234,8 +234,8 @@ final class DisplayTopologyTests: XCTestCase {
     func testDefersFrameReapplyWhenZoomLeavesHalfScreenWindowFullWidth() {
         XCTAssertTrue(
             PostZoomFrameRecoveryPolicy.needsDeferredReapply(
-                actual: CGRect(x: 2378, y: -97, width: 1876, height: 1050),
-                target: CGRect(x: 2378, y: -97, width: 938, height: 1050)
+                actual: CGRect(x: 2180, y: -40, width: 1960, height: 1000),
+                target: CGRect(x: 2180, y: -40, width: 980, height: 1000)
             )
         )
     }
@@ -243,16 +243,16 @@ final class DisplayTopologyTests: XCTestCase {
     func testSkipsDeferredFrameReapplyWhenOnlyRoundingDiffers() {
         XCTAssertFalse(
             PostZoomFrameRecoveryPolicy.needsDeferredReapply(
-                actual: CGRect(x: 2377, y: -97, width: 939, height: 1050),
-                target: CGRect(x: 2378, y: -97, width: 938, height: 1050)
+                actual: CGRect(x: 2179, y: -40, width: 981, height: 1000),
+                target: CGRect(x: 2180, y: -40, width: 980, height: 1000)
             )
         )
     }
 
     func testMovesExpandedRightAnchoredWindowAwayFromRightDock() {
-        let displayFrame = CGRect(x: 1440, y: -97, width: 1876, height: 1050)
-        let target = CGRect(x: 2378, y: -97, width: 938, height: 1050)
-        let actual = CGRect(x: 2378, y: -97, width: 982, height: 1050)
+        let displayFrame = CGRect(x: 1200, y: -40, width: 1960, height: 1000)
+        let target = CGRect(x: 2180, y: -40, width: 980, height: 1000)
+        let actual = CGRect(x: 2180, y: -40, width: 1040, height: 1000)
 
         let result = AppConstrainedFramePolicy.accommodatedFrame(
             actual: actual,
@@ -260,14 +260,14 @@ final class DisplayTopologyTests: XCTestCase {
             displayFrame: displayFrame
         )
 
-        XCTAssertEqual(result, CGRect(x: 2334, y: -97, width: 982, height: 1050))
+        XCTAssertEqual(result, CGRect(x: 2120, y: -40, width: 1040, height: 1000))
         XCTAssertEqual(result?.maxX, displayFrame.maxX)
     }
 
     func testKeepsExpandedLeftAnchoredWindowAwayFromLeftDock() {
-        let displayFrame = CGRect(x: 1484, y: -97, width: 1876, height: 1050)
-        let target = CGRect(x: 1484, y: -97, width: 938, height: 1050)
-        let actual = CGRect(x: 1484, y: -97, width: 982, height: 1050)
+        let displayFrame = CGRect(x: 1240, y: -40, width: 1960, height: 1000)
+        let target = CGRect(x: 1240, y: -40, width: 980, height: 1000)
+        let actual = CGRect(x: 1240, y: -40, width: 1040, height: 1000)
 
         let result = AppConstrainedFramePolicy.accommodatedFrame(
             actual: actual,
@@ -282,9 +282,9 @@ final class DisplayTopologyTests: XCTestCase {
     }
 
     func testMovesExpandedBottomAnchoredWindowAboveBottomDock() {
-        let displayFrame = CGRect(x: 1440, y: -97, width: 1920, height: 976)
-        let target = CGRect(x: 2400, y: 391, width: 960, height: 488)
-        let actual = CGRect(x: 2400, y: 391, width: 960, height: 520)
+        let displayFrame = CGRect(x: 1200, y: -40, width: 2000, height: 960)
+        let target = CGRect(x: 2200, y: 440, width: 1000, height: 480)
+        let actual = CGRect(x: 2200, y: 440, width: 1000, height: 510)
 
         let result = AppConstrainedFramePolicy.accommodatedFrame(
             actual: actual,
@@ -292,13 +292,13 @@ final class DisplayTopologyTests: XCTestCase {
             displayFrame: displayFrame
         )
 
-        XCTAssertEqual(result, CGRect(x: 2400, y: 359, width: 960, height: 520))
+        XCTAssertEqual(result, CGRect(x: 2200, y: 410, width: 1000, height: 510))
         XCTAssertEqual(result?.maxY, displayFrame.maxY)
     }
 
     func testRejectsFrameThatStillExtendsBehindDock() {
-        let displayFrame = CGRect(x: 1440, y: -97, width: 1876, height: 1050)
-        let obscured = CGRect(x: 2378, y: -97, width: 982, height: 1050)
+        let displayFrame = CGRect(x: 1200, y: -40, width: 1960, height: 1000)
+        let obscured = CGRect(x: 2180, y: -40, width: 1040, height: 1000)
 
         XCTAssertFalse(AppConstrainedFramePolicy.isContained(obscured, in: displayFrame))
     }

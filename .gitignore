@@ -3,3 +3,25 @@ build/
 DerivedData/
 *.xcuserstate
 xcuserdata/
+
+# Local data and signing material
+layout-v1*.json
+command-status-v1*.json
+*.xcresult/
+*.xcarchive/
+*.app/
+*.dmg
+*.log
+.env
+.env.*
+!.env.example
+*.p12
+*.pfx
+*.p8
+*.pem
+*.key
+*.mobileprovision
+*.provisionprofile
+*.cer
+*.crt
+*.der

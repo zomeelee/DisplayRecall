@@ -39,4 +39,17 @@ xcodebuild \
 - Update `README.md`, `README.zh-CN.md`, `PRIVACY.md`, and `CHANGELOG.md` when behavior or stored data changes.
 - Do not commit signing identities, provisioning profiles, certificates, notarization credentials, personal layout files, or DerivedData.
 
+## Publishing to GitHub
+
+Use synthetic window positions, display identifiers, and titles in examples and tests. Keep raw layout snapshots, diagnostic logs, and credentials on your Mac. Review screenshots separately for account details and window contents.
+
+Set your GitHub no-reply email and enable the push check for this repository.
+
+```sh
+git config --local user.email "YOUR_GITHUB_NOREPLY_EMAIL"
+git config --local core.hooksPath .githooks
+```
+
+Run `python3 scripts/check-public-content.py --staged` before committing. The hook checks outgoing commits for common sensitive data and verifies that both Git emails use no-reply addresses. GitHub CI checks the published tree.
+
 By submitting a contribution, you agree that it is licensed under the repository's MIT License.
